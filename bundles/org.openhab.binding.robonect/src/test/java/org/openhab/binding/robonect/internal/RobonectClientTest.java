@@ -75,7 +75,7 @@ public class RobonectClientTest {
     @Test
     public void shouldShareAuthenticatedTransportAcrossEndpointApis()
             throws InterruptedException, ExecutionException, TimeoutException {
-        var authenticationStore = mock(org.eclipse.jetty.client.api.AuthenticationStore.class);
+        var authenticationStore = mock(org.eclipse.jetty.client.AuthenticationStore.class);
         when(httpClientMock.getAuthenticationStore()).thenReturn(authenticationStore);
         RobonectClient client = new RobonectClient(httpClientMock,
                 new RobonectEndpoint("123.456.789.123", "user", "password"));
