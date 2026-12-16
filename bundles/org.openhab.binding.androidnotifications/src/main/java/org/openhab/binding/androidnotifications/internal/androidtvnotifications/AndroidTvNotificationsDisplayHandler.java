@@ -40,14 +40,14 @@ import javax.imageio.ImageIO;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.eclipse.jetty.client.HttpClient;
-import org.eclipse.jetty.client.api.ContentResponse;
-import org.eclipse.jetty.client.api.Request;
-import org.eclipse.jetty.client.util.ByteBufferContentProvider;
-import org.eclipse.jetty.client.util.MultiPartContentProvider;
-import org.eclipse.jetty.client.util.StringContentProvider;
+import org.eclipse.jetty.client.ContentResponse;
+import org.eclipse.jetty.client.MultiPartRequestContent;
+import org.eclipse.jetty.client.Request;
+import org.eclipse.jetty.client.StringRequestContent;
 import org.eclipse.jetty.http.HttpFields;
 import org.eclipse.jetty.http.HttpHeader;
 import org.eclipse.jetty.http.HttpMethod;
+import org.eclipse.jetty.http.MultiPart;
 import org.openhab.binding.androidnotifications.internal.StreamServerHandler;
 import org.openhab.binding.androidnotifications.internal.action.AndroidNotificationActions;
 import org.openhab.core.OpenHAB;
@@ -109,12 +109,11 @@ public class AndroidTvNotificationsDisplayHandler extends BaseThingHandler {
         Request request;
         String errorReason = "";
         request = httpClient.newRequest(baseUrlAndPort + url);
-        request.header("User-Agent", null);// remove the auto added Jetty agent header
-        request.header("User-Agent", "Dalvik/2.1.0 (Linux; U; Android 13; CPH2195 Build/TP1A.220905.001)");
-        request.header("Host", config.address + ":" + config.port);
-        request.header("Connection", "Keep-Alive");
-        request.header("Accept-Encoding", "gzip");
-        request.header("content-length", "0");
+        request.headers(headers -> headers.put("User-Agent", "Dalvik/2.1.0 (Linux; U; Android 13; CPH2195 Build/TP1A.220905.001)"));
+        request.headers(headers -> headers.put("Host", config.address + ":" + config.port));
+        request.headers(headers -> headers.put("Connection", "Keep-Alive"));
+        request.headers(headers -> headers.put("Accept-Encoding", "gzip"));
+        request.headers(headers -> headers.put("content-length", "0"));
         request.timeout(HTTP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         request.method(HttpMethod.GET);
 
@@ -139,104 +138,28 @@ public class AndroidTvNotificationsDisplayHandler extends BaseThingHandler {
         return errorReason;
     }
 
-    private String sendPostRequest(String url, String content) {
-        Request request;
-        String errorReason = "";
-
-        request = httpClient.newRequest(baseUrlAndPort + url);
-
-        request.header("User-Agent", null);// remove the auto added Jetty agent header
-        request.header("User-Agent", "Dalvik/2.1.0 (Linux; U; Android 13; CPH2195 Build/TP1A.220905.001)");
-        request.header("Host", config.address + ":" + config.port);
-        request.header("Connection", "Keep-Alive");
-        // request.header("content-length", "0");
-        request.timeout(HTTP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        request.method(HttpMethod.POST);
-        request.content(new StringContentProvider(content), "application/json");
-        logger.trace("Sending TV POST:{} JSON:{}", url, content);
-
-        try {
-            ContentResponse contentResponse = request.send();
-            if (contentResponse.getStatus() == 200) {
-                return contentResponse.getContentAsString();
-            } else {
-                errorReason = String.format("TV request failed with %d: %s", contentResponse.getStatus(),
-                        contentResponse.getContentAsString());
-            }
-        } catch (TimeoutException e) {
-            errorReason = "TimeoutException: TV was not reachable on your network";
-        } catch (ExecutionException e) {
-            errorReason = String.format("ExecutionException: %s", e.getMessage());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            errorReason = String.format("InterruptedException: %s", e.getMessage());
-        }
-        return errorReason;
-    }
-
     public String sendPostMultipartRequest() {
         Request request = httpClient.POST(baseUrlAndPort + "/");
         request.timeout(HTTP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        request.header("Host", "192.168.1.85:7676");
-        // request.header("Host", config.address + ":" + config.port);
-        request.header("User-Agent", null);// remove the auto added Jetty agent header
-        // request.header("User-Agent", "Dalvik/2.1.0 (Linux; U; Android 12; CPH2195 Build/SKQ1.210216.001)");
-        request.header("User-Agent", "python-requests/2.31.0");
-        request.header("Accept-Encoding", null);
-        request.header("Accept-Encoding", "gzip, deflate, br");
-        request.header("Accept", "*/*");
-        request.header("Connection", "keep-alive");
-        MultiPartContentProvider multiPart = new MultiPartContentProvider("9b991ded48683a4e8d7fa86bbf6cc218");
-        HttpFields httpFields = new HttpFields();
-        httpFields.add(HttpHeader.EXPIRES, "0");
-        multiPart.addFilePart("filename", "icon.png",
-                new ByteBufferContentProvider(getIconData("qualityofservice-1.png")), httpFields);
-
-        // multiPart.addFilePart("filename", "icon.png",
-        // new ByteBufferContentProvider(getIconData("qualityofservice-1.png")), null);
-
-        // multiPart.addFilePart("filename2", "image",
-        // new ByteBufferContentProvider(getIconData("qualityofservice-1.png")), null);
-
-        // httpFields = new HttpFields();
-        // httpFields.remove("Content-Type");
-        // multiPart.addFilePart("msg", "msg", new StringContentProvider("message here"), httpFields);
-        // multiPart.addFilePart("title", "title", new StringContentProvider("title here"), httpFields);
-        // multiPart.addFilePart("duration", "duration", new StringContentProvider("30"), httpFields);
-
-        // multiPart.addFilePart("fontsize", "fontsize", new StringContentProvider("0"), null);
-        // multiPart.addFilePart("position", "position", new StringContentProvider("0"), null);
-        // multiPart.addFilePart("bkgcolor", "bkgcolor", new StringContentProvider("#F44336"), null);
-        // multiPart.addFilePart("transparency", "transparency", new StringContentProvider("1"), null);
-        // multiPart.addFilePart("interrupt", "interrupt", new StringContentProvider("1"), null);
-
-        multiPart.addFieldPart("msg", new StringContentProvider("message here"), null);
-        multiPart.addFieldPart("title", new StringContentProvider("title here"), null);
-        multiPart.addFieldPart("duration", new StringContentProvider("30"), null);
-        // multiPart.addFieldPart("fontsize", new StringContentProvider("0"), null);
-        // multiPart.addFieldPart("position", new StringContentProvider("0"), null);
-        // multiPart.addFieldPart("width", new StringContentProvider("0"), null);
-        // multiPart.addFieldPart("bkgcolor", new StringContentProvider("#F44336"), null);
-        // multiPart.addFieldPart("transparency", new StringContentProvider("1"), null);
-        // multiPart.addFieldPart("interrupt", new StringContentProvider("1"), null);
-        // multiPart.addFieldPart("offset", new StringContentProvider("0"), null);
-        // multiPart.addFieldPart("offsety", new StringContentProvider("0"), null);
-        // multiPart.addFieldPart("app", new StringContentProvider("Notifications for Android TV"), null);
-        // multiPart.addFieldPart("demo", new StringContentProvider("true"), null);
-        // multiPart.addFieldPart("force", new StringContentProvider("true"), null);
-
-        // OutputStreamContentProvider imageContent = new OutputStreamContentProvider();
-        // multiPart.addFilePart("filename", "icon.png", imageContent, null);
-
-        request.content(multiPart);
-        request.header("Content-Length", Long.toString(multiPart.getLength()));
-        request.header("Content-Type", "multipart/form-data; boundary=9b991ded48683a4e8d7fa86bbf6cc218");
+        request.headers(headers -> headers.put("Host", "192.168.1.85:7676"));
+        // request.headers(headers -> headers.put("Host", config.address + ":" + config.port));
+        request.headers(headers -> headers.put("User-Agent", "python-requests/2.31.0"));
+        request.headers(headers -> headers.put("Accept-Encoding", "gzip, deflate, br"));
+        request.headers(headers -> headers.put("Accept", "*/*"));
+        request.headers(headers -> headers.put("Connection", "keep-alive"));
+        MultiPartRequestContent multiPart = new MultiPartRequestContent("9b991ded48683a4e8d7fa86bbf6cc218");
+        multiPart.addPart(new MultiPart.ByteBufferPart("filename", "icon.png",
+                HttpFields.build().add(HttpHeader.EXPIRES, "0"), getIconData("qualityofservice-1.png")));
+        multiPart.addPart(textPart("msg", "message here"));
+        multiPart.addPart(textPart("title", "title here"));
+        multiPart.addPart(textPart("duration", "30"));
+        multiPart.close();
+        request.body(multiPart);
         String errorReason = "";
         try {
             ContentResponse contentResponse = request.send();
             if (contentResponse.getStatus() == 200) {
                 logger.trace("Response back from TV:{}", contentResponse.getContentAsString());
-                multiPart.close();
                 return contentResponse.getContentAsString();
             } else {
                 errorReason = String.format("Android Notification request failed with %d: %s",
@@ -253,76 +176,8 @@ public class AndroidTvNotificationsDisplayHandler extends BaseThingHandler {
         return errorReason;
     }
 
-    public String sendPostMultipartRequest(String content) {
-        logger.trace("Sending {} bytes to TV. Message:{}", Integer.toString(content.length()), content);
-        Request request = httpClient.POST(baseUrlAndPort + "/");
-        request.timeout(HTTP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        request.header("Authorization", "Basic Og==");
-        request.header("Connection", "Keep-Alive");
-        request.header("Host", "192.168.1.85:7676");
-        request.header("User-Agent", "Dalvik/2.1.0 (Linux; U; Android 12; CPH2195 Build/SKQ1.210216.001)");
-        request.header("Accept-Encoding", "gzip, deflate, br");
-        request.header("Accept", "*/*");
-        MultiPartContentProvider multiPart = new MultiPartContentProvider();
-        multiPart.addFieldPart("--myBoundary", new StringContentProvider(content), null);
-        multiPart.addFilePart("icon", "qualityofservice-1.png",
-                new ByteBufferContentProvider(getIconData("qualityofservice-1.png")), null);
-
-        request.content(multiPart, "multipart/form-data; boundary=myBoundary");
-        // request.header(HttpHeader.CONTENT_LENGTH, Integer.toString(content.length()));
-        String errorReason = "";
-        try {
-            ContentResponse contentResponse = request.send();
-            if (contentResponse.getStatus() == 200) {
-                logger.trace("Response back from TV:{}", contentResponse.getContentAsString());
-
-                return contentResponse.getContentAsString();
-            } else {
-                errorReason = String.format("Android Notification request failed with %d: %s",
-                        contentResponse.getStatus(), contentResponse.getReason());
-            }
-        } catch (InterruptedException e) {
-            errorReason = String.format("InterruptedException: %s", e.getMessage());
-        } catch (TimeoutException e) {
-            errorReason = "TimeoutException: WLED was not reachable on your network";
-        } catch (ExecutionException e) {
-            errorReason = String.format("ExecutionException: %s", e.getMessage());
-        }
-        logger.info("Returned Error Message:{}", errorReason);
-        return errorReason;
-    }
-
-    public String sendPostRequest(String content) {
-        logger.trace("Sending {} bytes to TV. Message:{}", Integer.toString(content.length()), content);
-        Request request = httpClient.POST(baseUrlAndPort + "/");
-        request.timeout(HTTP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        request.header("Authorization", "Basic Og==");
-        request.header("Connection", "Keep-Alive");
-        request.header("Host", "192.168.1.85:7676");
-        request.header("User-Agent", "Dalvik/2.1.0 (Linux; U; Android 12; CPH2195 Build/SKQ1.210216.001)");
-        request.header("Accept-Encoding", "gzip, deflate, br");
-        request.header("Accept", "*/*");
-        request.content(new StringContentProvider(content), "multipart/form-data; boundary=SwA1705307557152SwA");
-        request.header(HttpHeader.CONTENT_LENGTH, Integer.toString(content.length()));
-        String errorReason = "";
-        try {
-            ContentResponse contentResponse = request.send();
-            if (contentResponse.getStatus() == 200) {
-                logger.trace("Response back from TV:{}", contentResponse.getContentAsString());
-                return contentResponse.getContentAsString();
-            } else {
-                errorReason = String.format("Android Notification request failed with %d: %s",
-                        contentResponse.getStatus(), contentResponse.getReason());
-            }
-        } catch (InterruptedException e) {
-            errorReason = String.format("InterruptedException: %s", e.getMessage());
-        } catch (TimeoutException e) {
-            errorReason = "TimeoutException: WLED was not reachable on your network";
-        } catch (ExecutionException e) {
-            errorReason = String.format("ExecutionException: %s", e.getMessage());
-        }
-        logger.info("Returned Error Message:{}", errorReason);
-        return errorReason;
+    private MultiPart.Part textPart(String name, String value) {
+        return new MultiPart.ContentSourcePart(name, null, HttpFields.EMPTY, new StringRequestContent(value));
     }
 
     private ByteBuffer getIconData(String filename) {
@@ -338,80 +193,16 @@ public class AndroidTvNotificationsDisplayHandler extends BaseThingHandler {
         return ByteBuffer.wrap(out.toByteArray());
     }
 
-    public String sendJSONPostRequestWithPNG(String url, String filename) {
-        String configDirectory = OpenHAB.getConfigFolder();
-        File file = new File(new File(configDirectory, "icons/classic/"), filename);
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        try {
-            BufferedImage image = ImageIO.read(file);
-            ImageIO.write(image, "png", outputStream);
-        } catch (IOException e) {
-            return "exception";
-        }
-        String encodedImageFile;
-        try {
-            encodedImageFile = Base64.getEncoder().encodeToString(outputStream.toByteArray());
-        } catch (Exception e) {
-            return "exception";
-        }
-        String content = "{'filename': ('icon.png', '" + encodedImageFile
-                + "', 'application/octet-stream',{'Expires': '0'}), 'msg': 'It WORKS', 'title': 'Title text', 'fontsize': 0, 'bkgcolor':'#4CAF50'}";
-        logger.trace("Sending {} bytes to TV. Message:{}", Integer.toString(content.length()), content);
-        Request request = httpClient.POST(baseUrlAndPort + url);
-        request.timeout(HTTP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        request.header("Authorization", "Basic Og==");
-        request.header("Connection", "Keep-Alive");
-        request.header("Host", "192.168.1.85:7676");
-        request.header("User-Agent", "Dalvik/2.1.0 (Linux; U; Android 12; CPH2195 Build/SKQ1.210216.001)");
-        request.header("Accept-Encoding", "gzip, deflate, br");
-        request.header("Accept", "*/*");
-        request.content(new StringContentProvider(content), "application/json");
-        // request.header(HttpHeader.CONTENT_LENGTH, Integer.toString(content.length()));
-        request.header(HttpHeader.CONTENT_LENGTH, Integer.toString(9921));
-
-        // request.header(HttpHeader.CONTENT_LENGTH,
-        // Integer.toString(getIconData("qualityofservice-1.png").remaining()));
-        // code example here to learn from
-        // https://www.dynamsoft.com/codepool/how-to-implement-a-java-websocket-server-for-image-transmission-with-jetty.html
-        // mSession.getRemote().sendBytes(getIconData("qualityofservice-1.png"));
-        // out.close();
-        // byteBuffer.clear();
-
-        String errorReason = "";
-        try {
-            ContentResponse contentResponse = request.send();
-            if (contentResponse.getStatus() == 200) {
-                logger.trace("Response back from TV:{}", contentResponse.getContentAsString());
-                request.content(new ByteBufferContentProvider(getIconData("qualityofservice-1.png")));
-                request.header(HttpHeader.CONTENT_LENGTH,
-                        Integer.toString(getIconData("qualityofservice-1.png").remaining()));
-                request.send();
-                return contentResponse.getContentAsString();
-            } else {
-                errorReason = String.format("Android Notification request failed with %d: %s",
-                        contentResponse.getStatus(), contentResponse.getReason());
-            }
-        } catch (InterruptedException e) {
-            errorReason = String.format("InterruptedException: %s", e.getMessage());
-        } catch (TimeoutException e) {
-            errorReason = "TimeoutException: WLED was not reachable on your network";
-        } catch (ExecutionException e) {
-            errorReason = String.format("ExecutionException: %s", e.getMessage());
-        }
-        logger.info("Returned Error Message:{}", errorReason);
-        return errorReason;
-    }
-
     public String sendQueryRequest(String url) {
         Request request = httpClient.POST(baseUrlAndPort + url);
         request.timeout(HTTP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        request.header("Authorization", "Basic Og==");
-        request.header("Connection", "Keep-Alive");
-        request.header("Host", "192.168.1.85:7676");
-        request.header("User-Agent", "Dalvik/2.1.0 (Linux; U; Android 12; CPH2195 Build/SKQ1.210216.001)");
-        request.header("Accept-Encoding", "gzip, deflate, br");
-        request.header("Accept", "*/*");
-        request.header(HttpHeader.CONTENT_LENGTH, "0");
+        request.headers(headers -> headers.put("Authorization", "Basic Og=="));
+        request.headers(headers -> headers.put("Connection", "Keep-Alive"));
+        request.headers(headers -> headers.put("Host", "192.168.1.85:7676"));
+        request.headers(headers -> headers.put("User-Agent", "Dalvik/2.1.0 (Linux; U; Android 12; CPH2195 Build/SKQ1.210216.001)"));
+        request.headers(headers -> headers.put("Accept-Encoding", "gzip, deflate, br"));
+        request.headers(headers -> headers.put("Accept", "*/*"));
+        request.headers(headers -> headers.put(HttpHeader.CONTENT_LENGTH, "0"));
         String errorReason = "";
         try {
             ContentResponse contentResponse = request.send();
@@ -430,80 +221,6 @@ public class AndroidTvNotificationsDisplayHandler extends BaseThingHandler {
             errorReason = String.format("ExecutionException: %s", e.getMessage());
         }
         logger.warn("TV returned error message:{}", errorReason);
-        return errorReason;
-    }
-
-    // do not mess with this till another one works better
-    public String sendJSONPostRequest(String url, String content) {
-        logger.trace("Sending {} bytes to TV. Message:{}", Integer.toString(content.length()), content);
-        Request request = httpClient.POST(baseUrlAndPort + url);
-        request.timeout(HTTP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        request.header("Authorization", "Basic Og==");
-        request.header("Connection", "Keep-Alive");
-        request.header("Host", "192.168.1.85:7676");
-        request.header("User-Agent", "Dalvik/2.1.0 (Linux; U; Android 12; CPH2195 Build/SKQ1.210216.001)");
-        request.header("Accept-Encoding", "gzip, deflate, br");
-        request.header("Accept", "*/*");
-        request.content(new StringContentProvider(content), "application/json");
-        request.header(HttpHeader.CONTENT_LENGTH, Integer.toString(content.length()));
-        String errorReason = "";
-        try {
-            ContentResponse contentResponse = request.send();
-            if (contentResponse.getStatus() == 200) {
-                logger.trace("Response back from TV:{}", contentResponse.getContentAsString());
-                return contentResponse.getContentAsString();
-            } else {
-                errorReason = String.format("Android Notification request failed with %d: %s",
-                        contentResponse.getStatus(), contentResponse.getReason());
-            }
-        } catch (InterruptedException e) {
-            errorReason = String.format("InterruptedException: %s", e.getMessage());
-        } catch (TimeoutException e) {
-            errorReason = "TimeoutException: WLED was not reachable on your network";
-        } catch (ExecutionException e) {
-            errorReason = String.format("ExecutionException: %s", e.getMessage());
-        }
-        logger.info("Returned Error Message:{}", errorReason);
-        return errorReason;
-    }
-
-    // do not mess with this till another one works better
-    public String sendJSONPostNone(String url) {
-        String content = "{\r\n" + "\"duration\": 30,\r\n" + "\"position\": 0,\r\n"
-                + "\"title\": \"From openHAB Binding\",\r\n" + "\"titleColor\": \"#0066cc\",\r\n"
-                + "\"titleSize\": 20,\r\n"
-                + "\"message\": \"Please consider sponsering or tipping Skinah for making this work.\",\r\n"
-                + "\"messageColor\": \"#000000\",\r\n" + "\"messageSize\": 14,\r\n"
-                + "\"backgroundColor\": \"#ffffff\",\r\n" + "}\r\n" + "";
-        logger.trace("Sending {} bytes to TV. Message:{}", Integer.toString(content.length()), content);
-        Request request = httpClient.POST(baseUrlAndPort + url);
-        request.timeout(HTTP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-        request.header("Authorization", "Basic Og==");
-        request.header("Connection", "Keep-Alive");
-        request.header("Host", "192.168.1.85:7676");
-        request.header("User-Agent", "Dalvik/2.1.0 (Linux; U; Android 12; CPH2195 Build/SKQ1.210216.001)");
-        request.header("Accept-Encoding", "gzip, deflate, br");
-        request.header("Accept", "*/*");
-        request.content(new StringContentProvider(content), "application/json");
-        request.header(HttpHeader.CONTENT_LENGTH, Integer.toString(content.length()));
-        String errorReason = "";
-        try {
-            ContentResponse contentResponse = request.send();
-            if (contentResponse.getStatus() == 200) {
-                logger.trace("Response back from TV:{}", contentResponse.getContentAsString());
-                return contentResponse.getContentAsString();
-            } else {
-                errorReason = String.format("Android Notification request failed with %d: %s",
-                        contentResponse.getStatus(), contentResponse.getReason());
-            }
-        } catch (InterruptedException e) {
-            errorReason = String.format("InterruptedException: %s", e.getMessage());
-        } catch (TimeoutException e) {
-            errorReason = "TimeoutException: WLED was not reachable on your network";
-        } catch (ExecutionException e) {
-            errorReason = String.format("ExecutionException: %s", e.getMessage());
-        }
-        logger.info("Returned Error Message:{}", errorReason);
         return errorReason;
     }
 

@@ -1,3 +1,7 @@
+> **Unofficial openHAB 5.3 port** of the binding by Matthew Skinner (Skinah). Changed in 2026-12: HTTP calls moved to the Jetty 12 API,
+> unused experimental send methods removed, standalone build added (`mvn -f pom-standalone.xml package`).
+> Only checked for startup on openHAB 5.3.0.M7, sending notifications and discovery are untested.
+
 # Android Notifications Binding
 
 This binding can talk with more then 1 Google Play Store app, you only need to install the one of your choice.

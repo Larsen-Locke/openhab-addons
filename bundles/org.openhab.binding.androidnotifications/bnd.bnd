@@ -1,0 +1,7 @@
+Bundle-SymbolicName: org.openhab.binding.androidnotifications
+Bundle-Name: openHAB Add-ons :: Bundles :: AndroidNotifications Binding
+Bundle-License: EPL-2.0
+Private-Package: org.openhab.binding.androidnotifications.internal.*
+-dsannotations: *
+-metatypeannotations: *
+-includeresource: NOTICE
